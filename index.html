@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SOUNDFORGE — Lyric to Song AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #08060f;
+  --bg2: #0e0b1a;
+  --surface: #13101f;
+  --border: #1e1a2e;
+  --border2: #2a2440;
+  --neon: #c8ff00;
+  --neon2: #ff2d78;
+  --neon3: #00d4ff;
+  --purple: #8b5cf6;
+  --text: #f0eeff;
+  --muted: #6b6485;
+  --muted2: #9d95b8;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+  cursor: default;
+}
+
+/* Animated background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 10%, rgba(139,92,246,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 80%, rgba(255,45,120,0.06) 0%, transparent 50%),
+    radial-gradient(ellipse 50% 60% at 50% 50%, rgba(0,212,255,0.03) 0%, transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Grain */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.5;
+}
+
+/* ── HEADER ── */
+header {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 48px;
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+  background: rgba(8,6,15,0.8);
+  position: sticky;
+  top: 0;
+}
+
+.logo {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.logo-text {
+  font-family: 'Playfair Display', serif;
+  font-size: 26px;
+  font-style: italic;
+  background: linear-gradient(135deg, #c8ff00, #8b5cf6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: -1px;
+}
+
+.logo-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: var(--muted);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  border: 1px solid var(--border2);
+  padding: 3px 8px;
+  border-radius: 20px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.live-badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--neon);
+  letter-spacing: 2px;
+}
+
+.live-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--neon);
+  box-shadow: 0 0 8px var(--neon);
+  animation: livePulse 1.5s ease infinite;
+}
+
+@keyframes livePulse {
+  0%,100% { opacity: 1; box-shadow: 0 0 8px var(--neon); }
+  50% { opacity: 0.4; box-shadow: none; }
+}
+
+/* ── MAIN LAYOUT ── */
+.app-wrap {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: calc(100vh - 69px);
+}
+
+/* ── LEFT PANEL ── */
+.left-panel {
+  padding: 48px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  overflow-y: auto;
+}
+
+.section-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 4px;
+  color: var(--muted);
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-tag::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.hero-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 52px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -2px;
+}
+
+.hero-title .accent { color: var(--neon); font-style: italic; }
+.hero-title .accent2 { color: var(--neon2); }
+
+.hero-sub {
+  font-size: 13px;
+  color: var(--muted2);
+  line-height: 1.8;
+  max-width: 400px;
+}
+
+/* Lyric textarea */
+.lyric-wrap {
+  position: relative;
+}
+
+.lyric-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.lyric-box {
+  width: 100%;
+  min-height: 200px;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 2;
+  padding: 20px;
+  resize: none;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.lyric-box::placeholder { color: var(--muted); font-style: italic; }
+
+.lyric-box:focus {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px rgba(139,92,246,0.1), inset 0 0 40px rgba(139,92,246,0.03);
+}
+
+/* Genre grid */
+.genre-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.genre-btn {
+  padding: 12px 8px;
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--muted2);
+  font-family: 'Syne', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.genre-btn .genre-icon { font-size: 18px; }
+
+.genre-btn:hover {
+  border-color: var(--purple);
+  color: var(--text);
+  background: rgba(139,92,246,0.08);
+}
+
+.genre-btn.selected {
+  border-color: var(--neon);
+  color: var(--neon);
+  background: rgba(200,255,0,0.06);
+  box-shadow: 0 0 16px rgba(200,255,0,0.08);
+}
+
+/* Voice & Mood row */
+.options-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.opt-group label {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.opt-select {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  padding: 11px 14px;
+  outline: none;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236b6485' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  transition: border-color 0.2s;
+}
+
+.opt-select:focus { border-color: var(--purple); outline: none; }
+
+/* Sliders */
+.sliders-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.slider-group label {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.slider-group label span { color: var(--neon); }
+
+input[type=range] {
+  width: 100%;
+  appearance: none;
+  height: 3px;
+  background: var(--border2);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--neon);
+  box-shadow: 0 0 8px rgba(200,255,0,0.5);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+
+/* Generate button */
+.gen-btn {
+  position: relative;
+  width: 100%;
+  padding: 20px;
+  border: none;
+  border-radius: 4px;
+  background: linear-gradient(135deg, var(--neon) 0%, #7fff00 50%, var(--neon) 100%);
+  background-size: 200% 100%;
+  color: #08060f;
+  font-family: 'Syne', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.3s;
+  overflow: hidden;
+}
+
+.gen-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, transparent 30%, rgba(255,255,255,0.2) 50%, transparent 70%);
+  transform: translateX(-100%);
+  transition: transform 0.5s;
+}
+
+.gen-btn:hover {
+  background-position: right center;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px rgba(200,255,0,0.3);
+}
+
+.gen-btn:hover::before { transform: translateX(100%); }
+.gen-btn:active { transform: translateY(0); }
+
+/* ── RIGHT PANEL ── */
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg2);
+}
+
+.right-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+  background: var(--bg);
+}
+
+.rtab {
+  padding: 16px 20px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  border: none;
+  background: none;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s;
+}
+
+.rtab.active { color: var(--neon); border-bottom-color: var(--neon); }
+.rtab:hover:not(.active) { color: var(--text); }
+
+.right-content { flex: 1; overflow: hidden; position: relative; }
+
+/* Empty state */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 20px;
+  padding: 48px;
+  text-align: center;
+}
+
+.vinyl {
+  width: 120px; height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, #1a1530 0%, #0e0b1a 30%, #1a1530 31%, #0e0b1a 45%, #1a1530 46%, #0e0b1a 60%, #1a1530 61%, #0e0b1a 100%);
+  border: 1px solid var(--border2);
+  position: relative;
+  animation: vinylSpin 8s linear infinite;
+  animation-play-state: paused;
+}
+
+.vinyl::after {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--border2);
+}
+
+@keyframes vinylSpin { to { transform: rotate(360deg); } }
+
+.empty-state:hover .vinyl { animation-play-state: running; }
+
+.empty-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 22px;
+  color: var(--muted2);
+  font-style: italic;
+}
+
+.empty-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.8;
+  max-width: 260px;
+  letter-spacing: 0.5px;
+}
+
+/* ── LOADING ── */
+.loading-state {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 40px;
+  padding: 48px;
+}
+
+.loading-state.visible { display: flex; }
+
+.waveform-loader {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 60px;
+}
+
+.wave-bar {
+  width: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to top, var(--neon2), var(--purple), var(--neon3));
+  animation: waveAnim 1.2s ease infinite;
+}
+
+@keyframes waveAnim {
+  0%, 100% { height: 8px; opacity: 0.3; }
+  50% { height: 60px; opacity: 1; }
+}
+
+.build-pipeline {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pipe-step {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  opacity: 0.3;
+  transition: all 0.4s;
+}
+
+.pipe-step.active {
+  opacity: 1;
+  color: var(--text);
+  border-color: var(--purple);
+  background: rgba(139,92,246,0.05);
+}
+
+.pipe-step.done {
+  opacity: 1;
+  color: var(--neon);
+  border-color: rgba(200,255,0,0.3);
+  background: rgba(200,255,0,0.03);
+}
+
+.pipe-icon {
+  font-size: 16px;
+  width: 24px;
+  text-align: center;
+}
+
+.pipe-spinner {
+  width: 14px; height: 14px;
+  border: 2px solid var(--border2);
+  border-top-color: var(--purple);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.pipe-check {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--neon);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+  color: #08060f;
+  flex-shrink: 0;
+}
+
+/* ── TRACK OUTPUT ── */
+.track-output {
+  display: none;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.track-output.visible { display: flex; }
+
+/* Album art header */
+.track-hero {
+  position: relative;
+  padding: 32px;
+  background: linear-gradient(135deg, #0e0b1a 0%, #13101f 100%);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  overflow: hidden;
+}
+
+.track-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 30% 50%, rgba(139,92,246,0.15) 0%, transparent 60%);
+}
+
+.album-art {
+  width: 100px; height: 100px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  overflow: hidden;
+}
+
+.album-art-vinyl {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  animation: vinylSpin 3s linear infinite;
+}
+
+.track-meta {
+  position: relative;
+  flex: 1;
+}
+
+.track-genre-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--neon);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.track-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 28px;
+  font-style: italic;
+  line-height: 1.2;
+  margin-bottom: 6px;
+}
+
+.track-singer {
+  font-size: 12px;
+  color: var(--muted2);
+  margin-bottom: 16px;
+}
+
+.track-stats {
+  display: flex;
+  gap: 20px;
+}
+
+.track-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.track-stat-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.track-stat-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: var(--muted);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* Player */
+.player-section {
+  padding: 24px 32px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Waveform visualizer */
+.waveform-viz {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 16px;
+  cursor: pointer;
+  position: relative;
+}
+
+.wv-bar {
+  flex: 1;
+  border-radius: 1px;
+  transition: opacity 0.2s;
+  min-width: 2px;
+}
+
+.wv-bar.played { opacity: 1; }
+.wv-bar.unplayed { opacity: 0.25; }
+
+.player-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.ctrl-btn {
+  background: none;
+  border: none;
+  color: var(--muted2);
+  cursor: pointer;
+  font-size: 18px;
+  padding: 6px;
+  transition: color 0.15s, transform 0.15s;
+  line-height: 1;
+}
+
+.ctrl-btn:hover { color: var(--text); transform: scale(1.1); }
+
+.play-btn {
+  width: 48px; height: 48px;
+  border-radius: 50%;
+  background: var(--neon);
+  border: none;
+  color: #08060f;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  box-shadow: 0 0 20px rgba(200,255,0,0.3);
+  flex-shrink: 0;
+}
+
+.play-btn:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 32px rgba(200,255,0,0.5);
+}
+
+.time-display {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: auto;
+}
+
+/* Progress bar */
+.progress-wrap {
+  margin-top: 12px;
+  height: 3px;
+  background: var(--border2);
+  border-radius: 2px;
+  cursor: pointer;
+  position: relative;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--neon), var(--purple));
+  border-radius: 2px;
+  transition: width 0.5s linear;
+  position: relative;
+}
+
+.progress-fill::after {
+  content: '';
+  position: absolute;
+  right: -4px; top: -3px;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: var(--neon);
+  box-shadow: 0 0 8px var(--neon);
+}
+
+/* Track layers (instruments) */
+.layers-section {
+  padding: 24px 32px;
+  border-bottom: 1px solid var(--border);
+}
+
+.layers-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(30,26,46,0.5);
+}
+
+.layer-row:last-child { border-bottom: none; }
+
+.layer-icon { font-size: 16px; width: 24px; text-align: center; }
+
+.layer-name {
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 90px;
+}
+
+.layer-mini-wave {
+  flex: 1;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 1.5px;
+}
+
+.lw-bar {
+  flex: 1;
+  border-radius: 1px;
+  min-width: 2px;
+  opacity: 0.6;
+}
+
+.layer-vol {
+  width: 70px;
+}
+
+.layer-vol input[type=range] { margin: 0; }
+
+.layer-mute {
+  width: 24px; height: 24px;
+  border-radius: 4px;
+  border: 1px solid var(--border2);
+  background: none;
+  color: var(--muted);
+  font-size: 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.layer-mute:hover { border-color: var(--neon2); color: var(--neon2); }
+.layer-mute.muted { background: rgba(255,45,120,0.1); border-color: var(--neon2); color: var(--neon2); }
+
+/* Lyrics display */
+.lyrics-display {
+  padding: 24px 32px;
+}
+
+.lyrics-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 20px;
+}
+
+.lyric-line {
+  font-family: 'Playfair Display', serif;
+  font-size: 15px;
+  line-height: 2.2;
+  color: var(--muted2);
+  transition: all 0.3s;
+  cursor: default;
+  padding: 2px 0;
+}
+
+.lyric-line.active {
+  color: var(--text);
+  font-size: 17px;
+  text-shadow: 0 0 20px rgba(139,92,246,0.4);
+}
+
+.lyric-line.passed { color: var(--muted); }
+
+/* Export panel */
+.export-panel {
+  display: none;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  padding: 32px;
+  gap: 20px;
+}
+
+.export-panel.visible { display: flex; }
+
+.export-card {
+  padding: 20px;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.export-card:hover {
+  border-color: var(--purple);
+  background: rgba(139,92,246,0.05);
+  transform: translateX(4px);
+}
+
+.export-icon {
+  width: 44px; height: 44px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.export-info { flex: 1; }
+.export-name { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.export-desc { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); }
+.export-size { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted2); }
+
+/* Remix panel */
+.remix-panel {
+  display: none;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  padding: 32px;
+  gap: 24px;
+}
+
+.remix-panel.visible { display: flex; }
+
+.remix-option {
+  padding: 16px 20px;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.remix-option:hover {
+  border-color: var(--neon2);
+  background: rgba(255,45,120,0.04);
+}
+
+.remix-option .ro-icon { font-size: 24px; }
+.remix-option .ro-title { font-weight: 700; font-size: 13px; margin-bottom: 3px; }
+.remix-option .ro-desc { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); }
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 32px; right: 32px;
+  padding: 14px 22px;
+  background: var(--surface);
+  border: 1px solid var(--neon);
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--neon);
+  letter-spacing: 1px;
+  transform: translateY(80px);
+  opacity: 0;
+  transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  z-index: 999;
+  box-shadow: 0 8px 32px rgba(200,255,0,0.15);
+}
+
+.toast.show { transform: translateY(0); opacity: 1; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+/* Animations */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.fade-up { animation: fadeUp 0.5s ease forwards; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-text">SoundForge</div>
+    <div class="logo-badge">AI Music Studio</div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      AI ONLINE
+    </div>
+  </div>
+</header>
+
+<div class="app-wrap">
+
+  <!-- ══ LEFT PANEL ══ -->
+  <div class="left-panel">
+    <div class="section-tag">// 01 — INPUT</div>
+
+    <div>
+      <div class="hero-title">
+        Your words.<br>
+        <span class="accent">Our music.</span><br>
+        <span class="accent2">Instantly.</span>
+      </div>
+    </div>
+
+    <p class="hero-sub">Paste your lyrics, pick a genre, and watch AI generate full studio-quality vocals, melody, and instrumentation in seconds.</p>
+
+    <!-- Lyrics -->
+    <div class="lyric-wrap">
+      <div class="lyric-label">
+        <span>// LYRICS</span>
+        <span id="lyricCount">0 / 500</span>
+      </div>
+      <textarea class="lyric-box" id="lyricInput" maxlength="500" placeholder="Paste your lyrics here...&#10;&#10;[Verse 1]&#10;Standing at the edge of something new&#10;Every color bleeds into the blue&#10;&#10;[Chorus]&#10;We were made to feel the fire..." oninput="updateLyricCount()"></textarea>
+    </div>
+
+    <!-- Genre -->
+    <div>
+      <div class="lyric-label" style="margin-bottom:12px"><span>// GENRE</span></div>
+      <div class="genre-grid" id="genreGrid">
+        <button class="genre-btn" data-genre="Pop" onclick="selectGenre(this)">
+          <span class="genre-icon">✨</span>Pop
+        </button>
+        <button class="genre-btn" data-genre="R&B" onclick="selectGenre(this)">
+          <span class="genre-icon">🎷</span>R&B
+        </button>
+        <button class="genre-btn" data-genre="Hip-Hop" onclick="selectGenre(this)">
+          <span class="genre-icon">🎤</span>Hip-Hop
+        </button>
+        <button class="genre-btn" data-genre="Rock" onclick="selectGenre(this)">
+          <span class="genre-icon">🎸</span>Rock
+        </button>
+        <button class="genre-btn" data-genre="Electronic" onclick="selectGenre(this)">
+          <span class="genre-icon">🎛️</span>Electronic
+        </button>
+        <button class="genre-btn" data-genre="Jazz" onclick="selectGenre(this)">
+          <span class="genre-icon">🎺</span>Jazz
+        </button>
+        <button class="genre-btn" data-genre="Classical" onclick="selectGenre(this)">
+          <span class="genre-icon">🎻</span>Classical
+        </button>
+        <button class="genre-btn" data-genre="Lo-fi" onclick="selectGenre(this)">
+          <span class="genre-icon">🌙</span>Lo-fi
+        </button>
+      </div>
+    </div>
+
+    <!-- Voice & Mood -->
+    <div class="options-row">
+      <div class="opt-group">
+        <label>// AI VOICE</label>
+        <select class="opt-select" id="voiceSelect">
+          <option>ARIA — Warm Soprano</option>
+          <option>NOVA — Soulful Alto</option>
+          <option>KAI — Clear Tenor</option>
+          <option>REX — Deep Baritone</option>
+          <option>LUNA — Ethereal Mezzo</option>
+          <option>BLAZE — Raspy Rock</option>
+        </select>
+      </div>
+      <div class="opt-group">
+        <label>// MOOD</label>
+        <select class="opt-select" id="moodSelect">
+          <option>Melancholic</option>
+          <option>Euphoric</option>
+          <option>Cinematic</option>
+          <option>Aggressive</option>
+          <option>Romantic</option>
+          <option>Dreamy</option>
+          <option>Nostalgic</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Sliders -->
+    <div class="sliders-grid">
+      <div class="slider-group">
+        <label>// TEMPO <span id="tempoVal">120</span> BPM</label>
+        <input type="range" min="60" max="200" value="120" id="tempoSlider" oninput="document.getElementById('tempoVal').textContent=this.value">
+      </div>
+      <div class="slider-group">
+        <label>// REVERB <span id="reverbVal">40</span>%</label>
+        <input type="range" min="0" max="100" value="40" id="reverbSlider" oninput="document.getElementById('reverbVal').textContent=this.value">
+      </div>
+      <div class="slider-group">
+        <label>// ENERGY <span id="energyVal">70</span>%</label>
+        <input type="range" min="0" max="100" value="70" id="energySlider" oninput="document.getElementById('energyVal').textContent=this.value">
+      </div>
+      <div class="slider-group">
+        <label>// VOCAL MIX <span id="vocalVal">65</span>%</label>
+        <input type="range" min="0" max="100" value="65" id="vocalSlider" oninput="document.getElementById('vocalVal').textContent=this.value">
+      </div>
+    </div>
+
+    <button class="gen-btn" onclick="startGeneration()">
+      ⚡ GENERATE FULL PRODUCTION
+    </button>
+  </div>
+
+  <!-- ══ RIGHT PANEL ══ -->
+  <div class="right-panel">
+    <div class="right-tabs" id="rightTabs">
+      <button class="rtab active" onclick="switchRTab('player', this)">Player</button>
+      <button class="rtab" onclick="switchRTab('export', this)">Export</button>
+      <button class="rtab" onclick="switchRTab('remix', this)">Remix</button>
+    </div>
+
+    <div class="right-content">
+
+      <!-- Empty state -->
+      <div class="empty-state" id="emptyState">
+        <div class="vinyl"></div>
+        <div class="empty-title">Silence awaits your words</div>
+        <div class="empty-sub">Enter your lyrics, choose a genre, and let AI compose your full track with vocals, melody & instruments.</div>
+      </div>
+
+      <!-- Loading -->
+      <div class="loading-state" id="loadingState">
+        <div class="waveform-loader" id="waveLoader"></div>
+        <div class="build-pipeline" id="pipeline"></div>
+      </div>
+
+      <!-- PLAYER TAB -->
+      <div class="track-output" id="playerTab">
+
+        <!-- Track Hero -->
+        <div class="track-hero">
+          <div class="album-art" id="albumArt"></div>
+          <div class="track-meta">
+            <div class="track-genre-tag" id="trackGenreTag">— POP —</div>
+            <div class="track-title" id="trackTitle">Untitled Track</div>
+            <div class="track-singer" id="trackSinger">ARIA · AI Vocalist</div>
+            <div class="track-stats">
+              <div class="track-stat">
+                <div class="track-stat-val" id="statDuration">3:42</div>
+                <div class="track-stat-label">Duration</div>
+              </div>
+              <div class="track-stat">
+                <div class="track-stat-val" id="statTempo">120</div>
+                <div class="track-stat-label">BPM</div>
+              </div>
+              <div class="track-stat">
+                <div class="track-stat-val" id="statKey">C Maj</div>
+                <div class="track-stat-label">Key</div>
+              </div>
+              <div class="track-stat">
+                <div class="track-stat-val">320kbps</div>
+                <div class="track-stat-label">Quality</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Player -->
+        <div class="player-section">
+          <div class="waveform-viz" id="waveformViz" onclick="handleWaveClick(event)"></div>
+          <div class="player-controls">
+            <button class="ctrl-btn" onclick="showToast('Shuffle mode ON')">⇌</button>
+            <button class="ctrl-btn" onclick="showToast('Previous track')">⏮</button>
+            <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+            <button class="ctrl-btn" onclick="showToast('Next track')">⏭</button>
+            <button class="ctrl-btn" onclick="showToast('Loop ON')">↻</button>
+            <div class="time-display" id="timeDisplay">0:00 / 3:42</div>
+          </div>
+          <div class="progress-wrap" id="progressWrap" onclick="seekTrack(event)">
+            <div class="progress-fill" id="progressFill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Instrument Layers -->
+        <div class="layers-section">
+          <div class="layers-title">// INSTRUMENT LAYERS</div>
+          <div id="layersList"></div>
+        </div>
+
+        <!-- Lyrics -->
+        <div class="lyrics-display">
+          <div class="lyrics-title">// SYNCHRONIZED LYRICS</div>
+          <div id="lyricsDisplay"></div>
+        </div>
+
+      </div>
+
+      <!-- EXPORT TAB -->
+      <div class="export-panel" id="exportTab">
+        <div style="font-family:'Playfair Display',serif;font-size:22px;font-style:italic;margin-bottom:4px;">Export Your Track</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:8px;">Choose format & quality</div>
+        <div id="exportCards"></div>
+      </div>
+
+      <!-- REMIX TAB -->
+      <div class="remix-panel" id="remixTab">
+        <div style="font-family:'Playfair Display',serif;font-size:22px;font-style:italic;margin-bottom:4px;">Remix Options</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:8px;">Transform your track</div>
+        <div id="remixOptions"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──
+let selectedGenre = null;
+let isPlaying = false;
+let playInterval = null;
+let currentProgress = 0;
+let totalDuration = 0;
+let currentLyricIndex = 0;
+let lyricTimings = [];
+let generated = false;
+
+// ── Genre selection ──
+function selectGenre(btn) {
+  document.querySelectorAll('.genre-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedGenre = btn.dataset.genre;
+}
+
+function updateLyricCount() {
+  const len = document.getElementById('lyricInput').value.length;
+  document.getElementById('lyricCount').textContent = `${len} / 500`;
+}
+
+// ── Toast ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ── Tab switching ──
+let activeRTab = 'player';
+function switchRTab(tab, btn) {
+  activeRTab = tab;
+  document.querySelectorAll('.rtab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+
+  if (!generated) return;
+
+  document.getElementById('playerTab').classList.toggle('visible', tab === 'player');
+  document.getElementById('exportTab').classList.toggle('visible', tab === 'export');
+  document.getElementById('remixTab').classList.toggle('visible', tab === 'remix');
+}
+
+// ── Build steps ──
+const buildSteps = [
+  { icon: '🎼', label: 'Analyzing lyric structure & rhyme scheme' },
+  { icon: '🎵', label: 'Composing melody in key of C Major' },
+  { icon: '🥁', label: 'Generating drums & rhythm section' },
+  { icon: '🎸', label: 'Layering guitars & harmony' },
+  { icon: '🎤', label: 'Rendering AI vocals with ARIA' },
+  { icon: '🎛️', label: 'Mixing & applying mastering chain' },
+  { icon: '✨', label: 'Finalizing production' },
+];
+
+function startGeneration() {
+  const lyrics = document.getElementById('lyricInput').value.trim();
+  if (!lyrics) { showToast('Please enter your lyrics first!'); return; }
+  if (!selectedGenre) { showToast('Please select a genre!'); return; }
+
+  stopPlay();
+  generated = false;
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('playerTab').classList.remove('visible');
+  document.getElementById('exportTab').classList.remove('visible');
+  document.getElementById('remixTab').classList.remove('visible');
+
+  const loading = document.getElementById('loadingState');
+  loading.classList.add('visible');
+
+  // Wave loader bars
+  const wl = document.getElementById('waveLoader');
+  wl.innerHTML = '';
+  for (let i = 0; i < 28; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'wave-bar';
+    bar.style.animationDelay = (i * 0.06) + 's';
+    bar.style.animationDuration = (0.8 + Math.random() * 0.8) + 's';
+    wl.appendChild(bar);
+  }
+
+  // Pipeline steps
+  const pipeline = document.getElementById('pipeline');
+  pipeline.innerHTML = '';
+  buildSteps.forEach((s, i) => {
+    const el = document.createElement('div');
+    el.className = 'pipe-step';
+    el.id = `step-${i}`;
+    el.innerHTML = `<span class="pipe-icon">${s.icon}</span><span>${s.label}</span>`;
+    pipeline.appendChild(el);
+  });
+
+  let delay = 0;
+  buildSteps.forEach((s, i) => {
+    const dur = 700 + Math.random() * 600;
+
+    setTimeout(() => {
+      const el = document.getElementById(`step-${i}`);
+      el.classList.add('active');
+      el.innerHTML = `<span class="pipe-icon">${s.icon}</span><span>${s.label}</span><div class="pipe-spinner" style="margin-left:auto"></div>`;
+    }, delay);
+
+    delay += dur;
+
+    setTimeout(() => {
+      const el = document.getElementById(`step-${i}`);
+      el.classList.remove('active');
+      el.classList.add('done');
+      el.innerHTML = `<span class="pipe-icon">${s.icon}</span><span>${s.label}</span><div class="pipe-check" style="margin-left:auto">✓</div>`;
+    }, delay);
+  });
+
+  setTimeout(() => finishGeneration(lyrics), delay + 300);
+}
+
+// ── Genre config ──
+const genreConfig = {
+  'Pop':       { color: '#ff2d78', bg: 'linear-gradient(135deg,#2a0a18,#1a0f2e)', icon: '✨', key: 'A Maj', layers: ['🥁 Drums','🎸 Guitar','🎹 Synth','🎤 Vocals','🎼 Strings'] },
+  'R&B':       { color: '#ff8c42', bg: 'linear-gradient(135deg,#1a0a00,#0f0a1e)', icon: '🎷', key: 'F# Min', layers: ['🥁 Drums','🎷 Sax','🎹 Keys','🎸 Bass','🎤 Vocals'] },
+  'Hip-Hop':   { color: '#c8ff00', bg: 'linear-gradient(135deg,#0a1a00,#0f0f0f)', icon: '🎤', key: 'G Min', layers: ['🥁 808s','🎹 Trap Keys','🎸 Sample','🎵 Hi-Hats','🎤 Vocals'] },
+  'Rock':      { color: '#ff4444', bg: 'linear-gradient(135deg,#1a0000,#0f0f0f)', icon: '🎸', key: 'E Min', layers: ['🥁 Drums','🎸 Lead Gtr','🎸 Rhythm Gtr','🎸 Bass','🎤 Vocals'] },
+  'Electronic':{ color: '#00d4ff', bg: 'linear-gradient(135deg,#001a2a,#0f0f1e)', icon: '🎛️', key: 'D Min', layers: ['🥁 Kick','🎛️ Synth Lead','🎛️ Pad','🎛️ Arp','🎤 Vocals'] },
+  'Jazz':      { color: '#ffd700', bg: 'linear-gradient(135deg,#1a1400,#0f0a00)', icon: '🎺', key: 'Bb Maj', layers: ['🥁 Brushes','🎷 Saxophone','🎺 Trumpet','🎹 Piano','🎸 Bass'] },
+  'Classical': { color: '#e8e0ff', bg: 'linear-gradient(135deg,#0a0a1a,#0f0f0f)', icon: '🎻', key: 'D Maj', layers: ['🎻 Violins','🎻 Violas','🎼 Cellos','🎺 Brass','🎹 Piano'] },
+  'Lo-fi':     { color: '#a8c8a8', bg: 'linear-gradient(135deg,#0a0f0a,#0f0f0f)', icon: '🌙', key: 'C Maj', layers: ['🥁 Lo-fi Drums','🎹 Rhodes','🎸 Guitar','🎷 Sax','🌧️ Vinyl Crackle'] },
+};
+
+function finishGeneration(lyrics) {
+  document.getElementById('loadingState').classList.remove('visible');
+  generated = true;
+
+  const cfg = genreConfig[selectedGenre] || genreConfig['Pop'];
+  const voice = document.getElementById('voiceSelect').value;
+  const tempo = document.getElementById('tempoSlider').value;
+  const voiceName = voice.split('—')[0].trim();
+
+  // Generate random track title from lyrics first few words
+  const words = lyrics.split(/\s+/).filter(w => w.length > 3 && !w.startsWith('['));
+  const titleWords = words.slice(0, 3).join(' ');
+  const trackTitle = titleWords || 'Untitled';
+
+  // Duration based on lyrics length
+  const seconds = 120 + Math.floor(lyrics.length * 0.4);
+  totalDuration = Math.min(seconds, 280);
+  const mins = Math.floor(totalDuration / 60);
+  const secs = totalDuration % 60;
+  const durationStr = `${mins}:${secs.toString().padStart(2,'0')}`;
+
+  // Update track info
+  document.getElementById('trackGenreTag').textContent = `— ${selectedGenre.toUpperCase()} —`;
+  document.getElementById('trackTitle').textContent = trackTitle;
+  document.getElementById('trackSinger').textContent = `${voiceName} · AI Vocalist`;
+  document.getElementById('statDuration').textContent = durationStr;
+  document.getElementById('statTempo').textContent = tempo;
+  document.getElementById('statKey').textContent = cfg.key;
+
+  // Album art
+  const art = document.getElementById('albumArt');
+  art.style.background = cfg.bg;
+  art.innerHTML = `<span style="font-size:40px;position:relative;z-index:1;">${cfg.icon}</span>`;
+
+  // Waveform
+  buildWaveform(cfg.color);
+
+  // Layers
+  buildLayers(cfg.layers, cfg.color);
+
+  // Lyrics display
+  buildLyrics(lyrics);
+
+  // Export cards
+  buildExportCards(trackTitle, durationStr);
+
+  // Remix options
+  buildRemixOptions();
+
+  // Show player tab
+  document.getElementById('playerTab').classList.add('visible');
+
+  showToast('🎵 Track generated successfully!');
+
+  // Auto-play
+  setTimeout(() => {
+    currentProgress = 0;
+    togglePlay();
+  }, 500);
+}
+
+function buildWaveform(color) {
+  const viz = document.getElementById('waveformViz');
+  viz.innerHTML = '';
+  const count = 80;
+  for (let i = 0; i < count; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'wv-bar unplayed';
+    bar.dataset.index = i;
+    const h = 8 + Math.random() * 52;
+    bar.style.height = h + 'px';
+    bar.style.background = `linear-gradient(to top, ${color}99, ${color})`;
+    viz.appendChild(bar);
+  }
+}
+
+function buildLayers(layers, color) {
+  const list = document.getElementById('layersList');
+  list.innerHTML = '';
+  const colors = [color, '#8b5cf6', '#00d4ff', '#ff8c42', '#ff2d78'];
+  layers.forEach((layer, i) => {
+    const [icon, ...nameParts] = layer.split(' ');
+    const name = nameParts.join(' ');
+    const c = colors[i % colors.length];
+    const row = document.createElement('div');
+    row.className = 'layer-row';
+    const waveHTML = Array.from({length: 40}, () =>
+      `<div class="lw-bar" style="height:${4+Math.random()*18}px;background:${c}"></div>`
+    ).join('');
+    row.innerHTML = `
+      <div class="layer-icon">${icon}</div>
+      <div class="layer-name">${name}</div>
+      <div class="layer-mini-wave">${waveHTML}</div>
+      <div class="layer-vol"><input type="range" min="0" max="100" value="${70 + Math.floor(Math.random()*25)}" oninput="showToast('${name} volume: '+this.value+'%')"></div>
+      <button class="layer-mute" onclick="this.classList.toggle('muted');showToast(this.classList.contains('muted')?'${name} muted':'${name} unmuted')">M</button>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function buildLyrics(lyrics) {
+  const display = document.getElementById('lyricsDisplay');
+  display.innerHTML = '';
+  const lines = lyrics.split('\n').filter(l => l.trim());
+  lyricTimings = [];
+  const interval = totalDuration / lines.length;
+  lines.forEach((line, i) => {
+    const div = document.createElement('div');
+    div.className = 'lyric-line';
+    div.id = `lyric-${i}`;
+    div.textContent = line;
+    display.appendChild(div);
+    lyricTimings.push(i * interval);
+  });
+}
+
+function buildExportCards(title, duration) {
+  const container = document.getElementById('exportCards');
+  const exports = [
+    { icon: '🎵', name: 'MP3 — 320kbps', desc: 'High quality audio', size: '~8.4 MB', color: '#c8ff00' },
+    { icon: '🔊', name: 'WAV — 24-bit', desc: 'Lossless studio quality', size: '~42 MB', color: '#00d4ff' },
+    { icon: '🎛️', name: 'Stems Pack', desc: 'Individual instrument tracks', size: '~180 MB', color: '#8b5cf6' },
+    { icon: '🎼', name: 'MIDI + Sheet Music', desc: 'Editable notation & MIDI', size: '~2.1 MB', color: '#ff8c42' },
+    { icon: '📹', name: 'Music Video (AI)', desc: 'Auto-generated visualizer', size: '~240 MB', color: '#ff2d78' },
+  ];
+  container.innerHTML = exports.map(e => `
+    <div class="export-card" onclick="showToast('Downloading: ${e.name}...')">
+      <div class="export-icon" style="background:${e.color}18;border:1px solid ${e.color}40">${e.icon}</div>
+      <div class="export-info">
+        <div class="export-name">${e.name}</div>
+        <div class="export-desc">${e.desc} · "${title}"</div>
+      </div>
+      <div class="export-size">${e.size}</div>
+    </div>
+  `).join('');
+}
+
+function buildRemixOptions() {
+  const container = document.getElementById('remixOptions');
+  const options = [
+    { icon: '🌙', title: 'Lo-fi Version', desc: 'Chill, vinyl-filtered, bedroom pop feel' },
+    { icon: '🔥', title: 'Aggressive Remix', desc: 'Double tempo, distorted, high energy' },
+    { icon: '🎻', title: 'Orchestral Arrangement', desc: 'Full string & brass orchestra' },
+    { icon: '🎹', title: 'Piano Ballad', desc: 'Stripped back, piano + vocal only' },
+    { icon: '🎛️', title: 'EDM Drop', desc: 'Festival-ready build, synth leads, drops' },
+    { icon: '🌊', title: 'Ambient Mix', desc: 'Slow, atmospheric, reverb-drenched' },
+  ];
+  container.innerHTML = options.map(o => `
+    <div class="remix-option" onclick="showToast('Generating: ${o.title}...')">
+      <div class="ro-icon">${o.icon}</div>
+      <div>
+        <div class="ro-title">${o.title}</div>
+        <div class="ro-desc">${o.desc}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── Player controls ──
+function togglePlay() {
+  if (!generated) return;
+  isPlaying = !isPlaying;
+  document.getElementById('playBtn').textContent = isPlaying ? '⏸' : '▶';
+
+  if (isPlaying) {
+    playInterval = setInterval(() => {
+      currentProgress += 1;
+      if (currentProgress >= totalDuration) {
+        currentProgress = 0;
+        stopPlay();
+        return;
+      }
+      updatePlayerUI();
+    }, 1000);
+  } else {
+    clearInterval(playInterval);
+  }
+}
+
+function stopPlay() {
+  isPlaying = false;
+  clearInterval(playInterval);
+  const btn = document.getElementById('playBtn');
+  if (btn) btn.textContent = '▶';
+}
+
+function updatePlayerUI() {
+  const pct = (currentProgress / totalDuration) * 100;
+  document.getElementById('progressFill').style.width = pct + '%';
+
+  const mins = Math.floor(currentProgress / 60);
+  const secs = currentProgress % 60;
+  const totalMins = Math.floor(totalDuration / 60);
+  const totalSecs = totalDuration % 60;
+  document.getElementById('timeDisplay').textContent =
+    `${mins}:${secs.toString().padStart(2,'0')} / ${totalMins}:${totalSecs.toString().padStart(2,'0')}`;
+
+  // Waveform playhead
+  const bars = document.querySelectorAll('.wv-bar');
+  const playedCount = Math.floor((currentProgress / totalDuration) * bars.length);
+  bars.forEach((bar, i) => {
+    bar.classList.toggle('played', i < playedCount);
+    bar.classList.toggle('unplayed', i >= playedCount);
+  });
+
+  // Lyric sync
+  let activeIdx = 0;
+  lyricTimings.forEach((t, i) => {
+    if (currentProgress >= t) activeIdx = i;
+  });
+
+  if (activeIdx !== currentLyricIndex) {
+    currentLyricIndex = activeIdx;
+    document.querySelectorAll('.lyric-line').forEach((line, i) => {
+      line.classList.remove('active', 'passed');
+      if (i === activeIdx) line.classList.add('active');
+      else if (i < activeIdx) line.classList.add('passed');
+    });
+
+    const activeLine = document.getElementById(`lyric-${activeIdx}`);
+    if (activeLine) activeLine.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+function handleWaveClick(e) {
+  if (!generated) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  currentProgress = Math.floor(pct * totalDuration);
+  updatePlayerUI();
+}
+
+function seekTrack(e) {
+  if (!generated) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  currentProgress = Math.floor(pct * totalDuration);
+  updatePlayerUI();
+}
+</script>
+</body>
+</html>
